@@ -1,0 +1,17 @@
+# FICTIONAL LAB OUTPUT - hardened nftables example, analyzer demo.
+# nft list ruleset
+table inet filter {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iif lo accept
+        ct state established,related accept
+        ip saddr 192.168.99.10 tcp dport 22 accept
+        tcp dport 443 accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}

@@ -1,0 +1,28 @@
+FICTIONAL LAB OUTPUT - hardened Windows Firewall example, analyzer demo.
+netsh advfirewall firewall show rule name=all verbose
+
+Rule Name:                            CUTZOO App Server (TCP-In)
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Domain,Private
+LocalIP:                              Any
+RemoteIP:                             192.168.99.0/24
+Protocol:                             TCP
+LocalPort:                            8443
+RemotePort:                           Any
+Action:                               Allow
+Program:                              C:\Program Files\CUTZOO\app.exe
+
+Rule Name:                            Remote Desktop - Admins Only (TCP-In)
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Domain,Private
+LocalIP:                              Any
+RemoteIP:                             192.168.99.10
+Protocol:                             TCP
+LocalPort:                            3389
+RemotePort:                           Any
+Action:                               Allow
+Program:                              C:\Windows\System32\svchost.exe

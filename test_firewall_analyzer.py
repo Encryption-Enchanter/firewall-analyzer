@@ -8,7 +8,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from firewall_analyzer import parse_cisco_ios, analyze, summarise
+from firewall_analyzer import (parse_cisco_ios, analyze, summarise,
+                               detect_vendor, analyze_fortinet,
+                               analyze_windows, analyze_linux)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -111,6 +113,72 @@ class CliTest(unittest.TestCase):
         r = self.run_cli(os.path.join(HERE, "examples", "hardened-lab.cfg"))
         self.assertIn(r.returncode, (0, 1))  # no high/critical
         self.assertIn("read-only report", r.stdout)
+
+
+class FortinetTest(unittest.TestCase):
+    def test_weak_triggers_any_any_and_wan_management(self):
+        _h, _s, findings = analyze_fortinet(load_example("fortinet-weak-lab.cfg"))
+        c = checks(findings)
+        self.assertIn("fortinet-policy-any-any", c)
+        self.assertIn("fortinet-wan-management", c)
+        self.assertIn("fortinet-telnet-interface", c)
+        self.assertIn("fortinet-sslvpn-broad-source", c)
+
+    def test_hardened_clean(self):
+        _h, _s, findings = analyze_fortinet(
+            load_example("fortinet-hardened-lab.cfg"))
+        bad = [f for f in findings
+               if f.severity in ("critical", "high", "medium")]
+        self.assertEqual(bad, [], f"unexpected findings: {bad}")
+
+
+class WindowsTest(unittest.TestCase):
+    def test_weak_triggers_inbound_any(self):
+        _h, _s, findings = analyze_windows(load_example("windows-weak-lab.txt"))
+        c = checks(findings)
+        self.assertIn("windows-inbound-any-any", c)
+        self.assertIn("windows-sensitive-port-open", c)
+
+    def test_hardened_clean(self):
+        _h, _s, findings = analyze_windows(
+            load_example("windows-hardened-lab.txt"))
+        self.assertEqual(findings, [])
+
+
+class LinuxTest(unittest.TestCase):
+    def test_weak_triggers_default_accept_and_ssh_world(self):
+        _h, _s, findings = analyze_linux(load_example("linux-weak-lab.txt"))
+        c = checks(findings)
+        self.assertIn("linux-input-policy-accept", c)
+        self.assertIn("linux-ssh-open-world", c)
+        self.assertIn("linux-any-any-accept", c)
+
+    def test_hardened_nftables_clean(self):
+        _h, _s, findings = analyze_linux(load_example("linux-hardened-lab.txt"))
+        self.assertEqual(findings, [])
+
+
+class DetectVendorTest(unittest.TestCase):
+    def test_detects_each_format(self):
+        self.assertEqual(detect_vendor(load_example("weak-lab.cfg")), "cisco-ios")
+        self.assertEqual(detect_vendor(load_example("fortinet-weak-lab.cfg")),
+                         "fortinet")
+        self.assertEqual(detect_vendor(load_example("windows-weak-lab.txt")),
+                         "windows")
+        self.assertEqual(detect_vendor(load_example("linux-weak-lab.txt")), "linux")
+        self.assertEqual(detect_vendor(load_example("linux-hardened-lab.txt")),
+                         "linux")
+
+    def test_cli_vendor_override_and_json(self):
+        r = subprocess.run(
+            [sys.executable, os.path.join(HERE, "firewall_analyzer.py"),
+             "--vendor", "fortinet", "--json",
+             os.path.join(HERE, "examples", "fortinet-weak-lab.cfg")],
+            capture_output=True, text=True)
+        self.assertEqual(r.returncode, 3)
+        report = json.loads(r.stdout)
+        self.assertEqual(report["vendor"], "fortinet")
+        self.assertIn("stats", report)
 
 
 if __name__ == "__main__":
